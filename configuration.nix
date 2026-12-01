@@ -126,6 +126,34 @@
           };
           extraOptions = [ "--memory=1500m" ];
         };
+        welldone = {
+          # TODO: Set autoStart = true once /var/config/welldone.env exists and GHCR image is accessible
+          autoStart = false;
+          image = "ghcr.io/keule-cj/welldone:latest";
+          volumes = [
+            "/run/welldone:/run/app"
+            "/var/lib/welldone:/data"
+          ];
+          environment = {
+            UNIX = "/run/app/apiserver.sock";
+            DATA_DIR = "/data";
+          };
+          environmentFiles = [
+            "/var/config/welldone.env"
+          ];
+          extraOptions = [
+            "--pull=always"
+            "--network=none"
+            "--user=10001:10001"
+            "--cap-drop=ALL"
+            "--security-opt=no-new-privileges:true"
+            "--read-only"
+            "--tmpfs=/tmp:rw,noexec,nosuid,size=16m"
+            "--memory=128m"
+            "--cpus=0.5"
+            "--pids-limit=64"
+          ];
+        };
       };
     };
   };
@@ -274,6 +302,8 @@
     "d /run/dpv1 0755 dpv dpv - -"
     "d /run/dpv2 0755 dpv dpv - -"
     "d /run/zoom 0755 dpv dpv - -"
+    "d /run/welldone 0755 10001 10001 - -"
+    "d /var/lib/welldone 0750 10001 10001 - -"
   ];
   system = {
     autoUpgrade = {

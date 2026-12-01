@@ -14,6 +14,7 @@ in
       permit nopass dpv as root cmd /run/current-system/sw/bin/systemctl args restart dovecot.service
       permit nopass dpv as root cmd /run/current-system/sw/bin/systemctl args restart postfix-setup.service
       permit nopass dpv as root cmd /run/current-system/sw/bin/systemctl args restart postfix.service
+      permit nopass dpv as root cmd /run/current-system/sw/bin/systemctl args restart docker-welldone.service
     '';
   };
 

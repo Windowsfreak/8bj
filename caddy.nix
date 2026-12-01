@@ -846,6 +846,27 @@ let
       reverse_proxy * unix//run/uponly/apiserver.sock
     }
   '';
+  caddyfileWelldone = ''
+    header /* {
+      -Server
+    }
+    header Strict-Transport-Security max-age=63072000
+    encode zstd gzip
+    reverse_proxy * unix//run/welldone/apiserver.sock {
+      flush_interval -1
+    }
+
+    handle_errors {
+      @wants_json header Accept *application/json*
+      @502 expression {http.error.status_code} == 502
+      handle @502 {
+        root * /var/www/8bj/obj/error
+        rewrite @wants_json /502.json
+        rewrite * /502.html
+        file_server
+      }
+    }
+  '';
   caddyfilePdf = ''
     header /* {
       -Server
@@ -1084,6 +1105,9 @@ in {
       virtualHosts."kohlhof.org" = {
         serverAliases = [ "www.kohlhof.org" "kohlhof.8bj.de" ];
         extraConfig = caddyfileKhf;
+      };
+      virtualHosts."welldone.kohlhof.org" = {
+        extraConfig = caddyfileWelldone;
       };
     };
     phpfpm = {
