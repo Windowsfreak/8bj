@@ -127,8 +127,7 @@
           extraOptions = [ "--memory=1500m" ];
         };
         welldone = {
-          # TODO: Set autoStart = true once /var/config/welldone.env exists and GHCR image is accessible
-          autoStart = false;
+          autoStart = true;
           image = "ghcr.io/keule-cj/welldone:latest";
           volumes = [
             "/run/welldone:/run/app"
@@ -305,6 +304,7 @@
     "d /run/welldone 0755 10001 10001 - -"
     "d /var/lib/welldone 0750 10001 10001 - -"
   ];
+  systemd.services.docker-welldone.serviceConfig.Restart = lib.mkForce "always";
   system = {
     autoUpgrade = {
       enable = true;
