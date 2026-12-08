@@ -1183,6 +1183,7 @@ in {
         "/var/www/rbh/cache"
         "/var/www/rbh/tmp"
         "/var/www/rbh/images/stories"
+        "/var/www/rbh/attachments"
         "/var/log/php"
         "/run/phpfpm"
       ];
