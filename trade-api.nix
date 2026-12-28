@@ -1,9 +1,9 @@
 { pkgs, ... }:
-let
-  unstable = import <nixos-unstable> { config = { allowUnfree = true; }; };
-in {
+{
   systemd.services.trade = {
-    path = [ pkgs.chromium ];
+    path = [
+      pkgs.weasyprint
+    ];
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
     script = ''
