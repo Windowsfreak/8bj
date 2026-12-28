@@ -1,10 +1,6 @@
 { pkgs, ... }:
 {
   systemd.services.betax = {
-    path = [
-      pkgs.weasyprint
-      (pkgs.python3.withPackages (ps: [ ps.weasyprint ]))
-    ];
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" "arangodb.service" ];
     script = ''

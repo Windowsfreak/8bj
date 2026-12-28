@@ -1,9 +1,6 @@
 { pkgs, ... }:
 {
   systemd.services.trade = {
-    path = [
-      pkgs.weasyprint
-    ];
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
     script = ''

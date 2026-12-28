@@ -167,6 +167,7 @@
     php
     pkgs.snappymail
     chromium
+    python3Packages.weasyprint
   ];
 
   # Services
@@ -230,8 +231,8 @@
     };
     postgresql = {
       package = pkgs.postgresql_17;
-      extraPlugins = [
-        pkgs.postgresql_17.pkgs.pgvector
+      extensions = ps: [
+        ps.pgvector
       ];
       authentication = ''
         # "local" is for Unix domain socket connections only
