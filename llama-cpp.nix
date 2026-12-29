@@ -41,8 +41,6 @@ in
       "--embeddings"
       "--pooling"
       "last"
-      "--embd-normalize"
-      "2"
       "--ctx-size"
       "1024"
       "--batch-size"
