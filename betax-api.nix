@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   systemd.services.betax = {
+    path = [ pkgs.poppler-utils ];
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" "arangodb.service" ];
     script = ''
