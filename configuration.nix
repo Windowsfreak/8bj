@@ -23,6 +23,7 @@
     ./sonic-api.nix
     ./leben-api.nix
     ./freellmapi.nix
+    ./llama-cpp.nix
     ./dawarich.nix
     ./uponly-api.nix
     ./backup.nix
