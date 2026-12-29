@@ -6,8 +6,10 @@ let
     hash = "sha256-MMriKIMHxaOZEbusswMxQ4Cu7MiqsxzUoN8JXlTMAqU=";
   };
 
-  # Target host CPU: AMD EPYC 9554 (Zen 4, AVX-512 + VNNI + BF16)
-  llamaCpp = pkgs.llama-cpp.overrideAttrs (old: {
+  # Target host CPU: AMD EPYC 9554 (Zen 4, AVX-512 + VNNI + BF16).
+  # Disable BLAS: nixpkgs links single-threaded OpenBLAS which takes over at >=32 tokens
+  # and dequantizes Q8_0 -> FP32, bypassing multi-threaded AVX-512 VNNI ggml-cpu kernels.
+  llamaCpp = (pkgs.llama-cpp.override { blasSupport = false; }).overrideAttrs (old: {
     cmakeFlags =
       (builtins.filter (
         f:
@@ -44,15 +46,15 @@ in
       "--ctx-size"
       "1024"
       "--batch-size"
-      "512"
+      "1024"
       "--ubatch-size"
-      "512"
+      "1024"
       "--parallel"
       "1"
       "--threads"
       "3"
       "--threads-batch"
-      "4"
+      "3"
       "--api-key-file"
       "/run/credentials/llama-cpp.service/api-key"
     ];
