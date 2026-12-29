@@ -6,20 +6,26 @@ let
     hash = "sha256-MMriKIMHxaOZEbusswMxQ4Cu7MiqsxzUoN8JXlTMAqU=";
   };
 
-  # Patch GGUF metadata to match microsoft/harrier-oss-v1-270m's config.json:
+  # Patch GGUF metadata to match microsoft/harrier-oss-v1-270m's config.json & tokenizer.json:
   # - The community GGUF is tagged `gemma-embedding` (bidirectional attention),
   #   but Harrier is a causal Gemma3TextModel (`use_bidirectional_attention: false`).
   # - Harrier uses `full_attention` with rope_theta=1000000.0 on all 18 layers,
   #   so set `rope.freq_base_swa=1000000.0` and `attention.sliding_window=32768`
   #   to neutralize Gemma 3's default 5:1 local SWA (512 / rope 10000.0).
+  # - The community GGUF used `tokenizer.ggml.model=gpt2` + `pre=llama-bpe`, which
+  #   applies GPT-2 byte-level encoding to Gemma 3's `▁` vocab (breaking Cyrillic,
+  #   Arabic, and space boundaries). Switching to `llama` (SentencePiece) with
+  #   `add_space_prefix=false`, `scores`, and `BYTE` token types for `<0x00>..<0xFF>`
+  #   restores exact parity with Microsoft's `tokenizer.json`.
   model = pkgs.runCommand "harrier-270m-q8_0-gemma3.gguf" {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''
     python3 - "${rawModel}" "$out" <<'EOF'
-    import shutil, struct, sys
+    import re, shutil, struct, sys
 
     src_path, dst_path = sys.argv[1], sys.argv[2]
     sizes = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+    byte_tok_re = re.compile(r"^<0x[0-9A-Fa-f]{2}>$")
 
     def encode_str(s):
         b = s.encode("utf-8")
@@ -29,6 +35,13 @@ let
         "general.architecture": encode_str("gemma3"),
         "gemma3.rope.freq_base_swa": (6, struct.pack("<f", 1000000.0)),
         "gemma3.attention.sliding_window": (4, struct.pack("<I", 32768)),
+        "tokenizer.ggml.model": encode_str("llama"),
+    }
+    drop_kv = {
+        "tokenizer.ggml.pre",
+        "tokenizer.ggml.merges",
+        "tokenizer.ggml.scores",
+        "tokenizer.ggml.add_space_prefix",
     }
 
     with open(src_path, "rb") as f:
@@ -56,6 +69,8 @@ let
             return f.read(sizes[t])
 
         kvs = []
+        tokens = []
+        token_type_idx = None
         alignment = 32
         replaced = set()
         for _ in range(n_kv):
@@ -64,14 +79,47 @@ let
             rv = read_raw_val(vt)
             if k == "general.alignment":
                 alignment = struct.unpack("<I", rv)[0]
+            if k in drop_kv:
+                continue
+            if k == "tokenizer.ggml.tokens":
+                et, cnt = struct.unpack("<IQ", rv[:12])
+                assert et == 8
+                off = 12
+                for _ in range(cnt):
+                    slen = struct.unpack("<Q", rv[off:off + 8])[0]
+                    off += 8
+                    tokens.append(rv[off:off + slen].decode("utf-8", errors="replace"))
+                    off += slen
             nk = k.replace("gemma-embedding.", "gemma3.", 1) if k.startswith("gemma-embedding.") else k
             if nk in replace_kv:
                 vt, rv = replace_kv[nk]
                 replaced.add(nk)
-            kvs.append((nk.encode("utf-8"), vt, rv))
+            if nk == "tokenizer.ggml.token_type":
+                token_type_idx = len(kvs)
+            kvs.append([nk.encode("utf-8"), vt, rv])
 
         missing = set(replace_kv) - replaced
         assert not missing, f"missing expected GGUF keys: {missing}"
+        assert tokens, "missing tokenizer.ggml.tokens"
+        assert token_type_idx is not None, "missing tokenizer.ggml.token_type"
+
+        # Mark <0x00>..<0xFF> as GGML token type BYTE (6) for proper byte fallback
+        tt_et, tt_cnt = struct.unpack("<IQ", kvs[token_type_idx][2][:12])
+        assert tt_et == 5 and tt_cnt == len(tokens)
+        ttypes = list(struct.unpack(f"<{tt_cnt}i", kvs[token_type_idx][2][12:]))
+        byte_count = 0
+        for i, tok in enumerate(tokens):
+            if byte_tok_re.match(tok):
+                ttypes[i] = 6
+                byte_count += 1
+        assert byte_count == 256, f"expected 256 byte tokens, found {byte_count}"
+        kvs[token_type_idx][2] = struct.pack("<IQ", 5, tt_cnt) + struct.pack(f"<{tt_cnt}i", *ttypes)
+
+        # Add SentencePiece scores matching vocab order and disable implicit space prefix
+        n_tok = len(tokens)
+        scores_bytes = struct.pack("<IQ", 6, n_tok) + struct.pack(f"<{n_tok}f", *(-float(i) for i in range(n_tok)))
+        kvs.append([b"tokenizer.ggml.scores", 9, scores_bytes])
+        kvs.append([b"tokenizer.ggml.add_space_prefix", 7, struct.pack("<?", False)])
 
         ti_start = f.tell()
         for _ in range(n_tensors):
