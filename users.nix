@@ -29,6 +29,7 @@ in
     polartax = {};
     ct3tax = {};
     betax = {};
+    predictax = {};
     trade = {};
     sonic = {};
     leben = {};
@@ -101,6 +102,12 @@ in
       isSystemUser = true;
       home = "/var/betax";
       group = "betax";
+      extraGroups = ["pdfwriters"];
+    };
+    predictax = {
+      isSystemUser = true;
+      home = "/var/predictax";
+      group = "predictax";
       extraGroups = ["pdfwriters"];
     };
     trade = {

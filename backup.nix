@@ -75,6 +75,7 @@ in
       "/var/polartax"
       "/var/ct3tax"
       "/var/betax"
+      "/var/predictax"
       "/var/trade"
       "/var/sonic"
       "/var/leben"
